@@ -1,43 +1,63 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f6f1e7">
-    <meta name="description" content="A little Christmas surprise for every day of December.">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#183d32" />
+    <meta
+      name="description"
+      content="A little Christmas surprise for every day of December."
+    />
     <title>A Little Christmas Calendar</title>
-    <link rel="stylesheet" href="index.css">
+    <link rel="stylesheet" href="index.css" />
     <script src="calendar.js" defer></script>
   </head>
   <body>
     <main class="calendar">
       <header class="intro">
-        <p class="eyebrow">A little something, just for you</p>
-        <h1>December, <span id="calendar-year"></span></h1>
-        <p class="subtitle">Twenty-four little windows, one for each day until Christmas.</p>
+        <h1>Christmas <span id="calendar-year"></span></h1>
       </header>
 
-      <section class="calendar-controls" aria-label="Calendar controls">
-        <div class="zoom-labels" aria-hidden="true">
-          <span>All the days</span>
-          <span>One day</span>
-        </div>
-        <label class="zoom-control" for="zoom-slider">
-          <span class="sr-only">Zoom from the full calendar to one day</span>
-          <input id="zoom-slider" type="range" min="0" max="100" value="0">
-        </label>
-        <p class="view-hint" id="view-hint">Pick a window to see its surprise.</p>
-      </section>
-
-      <section class="day-view-controls" id="day-view-controls" aria-label="Day navigation" hidden>
-        <button class="arrow-button" id="previous-day" type="button" aria-label="Previous day">←</button>
-        <button class="grid-button" id="show-grid" type="button">Back to all days</button>
-        <button class="arrow-button" id="next-day" type="button" aria-label="Next day">→</button>
-      </section>
-
-      <section class="calendar-grid" id="calendar-grid" aria-label="Christmas calendar"></section>
-      <p class="calendar-note">A window opens on its date and stays open. No peeking ahead 💌</p>
+      <section
+        class="calendar-grid"
+        id="calendar-grid"
+        aria-label="Christmas calendar"
+      ></section>
       <p class="sr-only" id="calendar-status" aria-live="polite"></p>
     </main>
+
+    <div class="window-modal" id="window-modal" hidden>
+      <div class="modal-backdrop" data-close-modal></div>
+      <article
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+      >
+        <button
+          class="modal-close"
+          type="button"
+          aria-label="Close window"
+          data-close-modal
+        >
+          ×
+        </button>
+        <div class="modal-window-frame">
+          <span class="modal-sparkle sparkle-one" aria-hidden="true">✦</span>
+          <span class="modal-sparkle sparkle-two" aria-hidden="true">✦</span>
+          <p class="modal-kicker" id="modal-kicker"></p>
+          <h2 id="modal-title"></h2>
+          <p class="modal-message" id="modal-message"></p>
+          <iframe
+            class="bookoff-map"
+            title="BookOff locations in Tokyo and Kanagawa"
+            src="https://www.google.com/maps?q=BookOff+in+Tokyo+and+Kanagawa,+Japan&amp;output=embed"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+            allowfullscreen
+          ></iframe>
+        </div>
+      </article>
+    </div>
   </body>
 </html>

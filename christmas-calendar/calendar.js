@@ -1,127 +1,245 @@
 const grid = document.querySelector("#calendar-grid");
-const slider = document.querySelector("#zoom-slider");
-const controls = document.querySelector("#day-view-controls");
-const hint = document.querySelector("#view-hint");
 const status = document.querySelector("#calendar-status");
 const yearLabel = document.querySelector("#calendar-year");
-const previousButton = document.querySelector("#previous-day");
-const nextButton = document.querySelector("#next-day");
-const gridButton = document.querySelector("#show-grid");
+const modal = document.querySelector("#window-modal");
+const modalKicker = document.querySelector("#modal-kicker");
+const modalTitle = document.querySelector("#modal-title");
+const modalMessage = document.querySelector("#modal-message");
+const modalClose = modal.querySelector(".modal-close");
+const bookoffMap = modal.querySelector(".bookoff-map");
 
-let selectedDay = 1;
-let touchStartX = null;
-let suppressClickUntil = 0;
-const currentYear = new Date().getFullYear();
+const today = new Date();
+const currentYear = today.getFullYear();
+const storageKey = `christmas-calendar-opened-${currentYear}`;
+const layoutKey = `christmas-calendar-layout-${currentYear}`;
+const locationKey = `christmas-calendar-locations-${currentYear}`;
+let openedWindows = new Set();
+let lastFocusedDoor = null;
+
+try {
+  const savedWindows = JSON.parse(localStorage.getItem(storageKey) || "[]");
+  if (Array.isArray(savedWindows)) {
+    openedWindows = new Set(
+      savedWindows.map(Number).filter((day) => day >= 1 && day <= 24),
+    );
+  }
+} catch {
+  openedWindows = new Set();
+}
+
+function saveOpenedWindows() {
+  localStorage.setItem(
+    storageKey,
+    JSON.stringify([...openedWindows].sort((a, b) => a - b)),
+  );
+}
 
 yearLabel.textContent = currentYear;
 
 function isDayOpen(day) {
-  const today = new Date();
-  return today.getMonth() === 11 && today.getDate() >= day;
+  if (today.getMonth() !== 11) return false;
+  return today.getDate() >= day;
 }
 
-function updateDayView() {
-  const dayView = Number(slider.value) === 100;
-  document.body.classList.toggle("day-view", dayView);
-  controls.hidden = !dayView;
-  hint.textContent = dayView
-    ? `Day ${selectedDay} of 24`
-    : "Pick a window to see its surprise.";
+const officialApiBase = "https://as.blue.asp.appirits.com/bookoff2/search.json";
 
-  for (const door of grid.children) {
-    door.hidden = dayView && Number(door.dataset.day) !== selectedDay;
+async function loadOfficialLocations(prefecture, callbackName) {
+  const params = new URLSearchParams({
+    limit: "100",
+    facet: "false",
+    sort: "store_kana asc",
+    hl: "false",
+    opt_prefecture: prefecture,
+    opt_and_or: "and",
+    callback: callbackName,
+  });
+
+  return new Promise((resolve, reject) => {
+    window[callbackName] = (data) => {
+      delete window[callbackName];
+      script.remove();
+      resolve(data.result?.items || []);
+    };
+
+    const script = document.createElement("script");
+    script.src = `${officialApiBase}?${params}`;
+    script.onerror = () => {
+      delete window[callbackName];
+      script.remove();
+      reject(new Error("Could not load official BookOff locations."));
+    };
+    document.head.append(script);
+  });
+}
+
+async function getOfficialLocations() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(locationKey) || "null");
+    if (
+      Array.isArray(saved) &&
+      saved.length === 24 &&
+      new Set(saved.map((item) => item.id)).size === 24
+    ) {
+      return saved;
+    }
+  } catch {}
+
+  const [tokyoItems, kanagawaItems] = await Promise.all([
+    loadOfficialLocations("13_東京都", "bookoffTokyoCallback"),
+    loadOfficialLocations("14_神奈川県", "bookoffKanagawaCallback"),
+  ]);
+
+  const locations = [...tokyoItems, ...kanagawaItems]
+    .filter((item) => item.title && item.text)
+    .map((item) => ({
+      id: item.id,
+      name: item.title,
+      area: item.text.trim(),
+      lat: item.lat,
+      lng: item.lon,
+      officialUrl: `https://www.bookoff.co.jp/shop/${item.url}`,
+    }))
+    .filter(
+      (location, index, all) =>
+        all.findIndex((item) => item.id === location.id) === index,
+    );
+
+  let seed = currentYear * 31337 + 24;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  for (let index = locations.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [locations[index], locations[swapIndex]] = [
+      locations[swapIndex],
+      locations[index],
+    ];
   }
 
-  if (dayView) {
-    grid.querySelector(`[data-day="${selectedDay}"]`)?.focus({ preventScroll: true });
+  const assignments = locations.slice(0, 24);
+  localStorage.setItem(locationKey, JSON.stringify(assignments));
+  return assignments;
+}
+
+const locationAssignmentsPromise = getOfficialLocations();
+
+async function openModal(day) {
+  lastFocusedDoor = grid.querySelector(`[data-day="${day}"]`);
+  const locationAssignments = await locationAssignmentsPromise;
+  const location = locationAssignments[(day - 1) % locationAssignments.length];
+  if (!location) return;
+  modalKicker.textContent = `December ${day} · ${currentYear}`;
+  modalTitle.textContent = String(day).padStart(2, "0");
+  modalMessage.textContent = `${location.name} — ${location.area}`;
+  bookoffMap.src = `https://www.google.com/maps?q=${location.lat},${location.lng}&z=17&output=embed`;
+  modal.hidden = false;
+  document.body.classList.add("modal-open");
+  modalClose.focus();
+  status.textContent = `Day ${day}: ${location.name}.`;
+}
+
+function closeModal() {
+  modal.hidden = true;
+  document.body.classList.remove("modal-open");
+  lastFocusedDoor?.focus({ preventScroll: true });
+}
+
+function getShuffledDays() {
+  try {
+    const savedLayout = JSON.parse(localStorage.getItem(layoutKey) || "null");
+    if (
+      Array.isArray(savedLayout) &&
+      savedLayout.length === 24 &&
+      new Set(savedLayout).size === 24 &&
+      savedLayout.every((day) => Number.isInteger(day) && day >= 1 && day <= 24)
+    ) {
+      return savedLayout;
+    }
+  } catch {}
+
+  const shuffled = Array.from({ length: 24 }, (_, index) => index + 1);
+  let seed = currentYear * 1009 + 2026;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [
+      shuffled[swapIndex],
+      shuffled[index],
+    ];
   }
+
+  localStorage.setItem(layoutKey, JSON.stringify(shuffled));
+  return shuffled;
 }
 
-function setSelectedDay(day) {
-  selectedDay = ((day - 1 + 24) % 24) + 1;
-  updateDayView();
-}
-
-for (let day = 1; day <= 24; day += 1) {
-  const opened = isDayOpen(day);
+for (const day of getShuffledDays()) {
+  const opened = isDayOpen(day) || openedWindows.has(day);
+  const windowOpened = openedWindows.has(day);
+  const palette = ["is-red", "is-green", "is-gold", "is-blue"];
+  const paletteClass =
+    day === 6 || day === 24 ? "" : palette[(day - 1) % palette.length];
   const door = document.createElement("button");
-  door.className = `door${opened ? "" : " is-locked"}`;
+  door.className = `door ${paletteClass}${opened ? "" : " is-locked"}${windowOpened ? " is-opened" : ""}${day === 6 || day === 24 ? " is-golden" : ""}`;
   door.type = "button";
   door.dataset.day = day;
-  door.setAttribute("aria-label", opened
-    ? `Day ${day}, open`
-    : `Day ${day}, locked until December ${day}`);
+  door.setAttribute(
+    "aria-label",
+    windowOpened
+      ? `Day ${day}, opened; open surprise`
+      : opened
+        ? `Day ${day}, open window`
+        : `Day ${day}, locked until December ${day}`,
+  );
+
   door.innerHTML = `
-    <span class="day-number">${String(day).padStart(2, "0")}</span>
-    <span class="day-label">${opened ? "Window open" : `Opens Dec ${day}`}</span>
+    <span class="door-content">
+      <span class="day-number">${String(day).padStart(2, "0")}</span>
+      ${windowOpened ? `<span class="door-map-preview" aria-hidden="true"><span class="map-pin"><span>${String(day).padStart(2, "0")}</span></span></span>` : ""}
+    </span>
   `;
 
   door.addEventListener("click", () => {
-    if (Date.now() < suppressClickUntil) return;
-    setSelectedDay(day);
     if (opened) {
-      slider.value = "100";
-      updateDayView();
-      status.textContent = `Day ${day} is open.`;
+      if (!openedWindows.has(day)) {
+        openedWindows.add(day);
+        saveOpenedWindows();
+        door.classList.add("is-opened");
+        door
+          .querySelector(".door-content")
+          ?.insertAdjacentHTML(
+            "beforeend",
+            `<span class="door-map-preview" aria-hidden="true"><span class="map-pin"><span>${String(day).padStart(2, "0")}</span></span></span>`,
+          );
+        door.setAttribute("aria-label", `Day ${day}, opened; open surprise`);
+        status.textContent = `Day ${day} window opened. Click again to see the surprise.`;
+      } else {
+        openModal(day);
+      }
     } else {
       status.textContent = `Day ${day} opens on December ${day}.`;
+      door.classList.remove("is-shaking");
+      void door.offsetWidth;
+      door.classList.add("is-shaking");
     }
-  });
-
-  door.addEventListener("pointerdown", (event) => {
-    touchStartX = event.clientX;
-  });
-
-  door.addEventListener("pointerup", (event) => {
-    if (!document.body.classList.contains("day-view") || touchStartX === null) {
-      touchStartX = null;
-      return;
-    }
-    const swipeDistance = event.clientX - touchStartX;
-    if (Math.abs(swipeDistance) > 45) {
-      suppressClickUntil = Date.now() + 500;
-      setSelectedDay(selectedDay + (swipeDistance < 0 ? 1 : -1));
-    }
-    touchStartX = null;
   });
 
   grid.append(door);
 }
 
-slider.addEventListener("input", updateDayView);
-previousButton.addEventListener("click", () => setSelectedDay(selectedDay - 1));
-nextButton.addEventListener("click", () => setSelectedDay(selectedDay + 1));
-gridButton.addEventListener("click", () => {
-  slider.value = "0";
-  updateDayView();
-  grid.querySelector(`[data-day="${selectedDay}"]`)?.focus({ preventScroll: true });
+modal.addEventListener("click", (event) => {
+  if (event.target.closest("[data-close-modal]")) closeModal();
 });
 
 document.addEventListener("keydown", (event) => {
-  if (!document.body.classList.contains("day-view")) return;
-  if (event.key === "ArrowLeft") {
-    event.preventDefault();
-    setSelectedDay(selectedDay - 1);
-  }
-  if (event.key === "ArrowRight") {
-    event.preventDefault();
-    setSelectedDay(selectedDay + 1);
-  }
-  if (event.key === "Escape") {
-    event.preventDefault();
-    slider.value = "0";
-    updateDayView();
-  }
+  if (event.key === "Escape" && !modal.hidden) closeModal();
 });
 
-function updateGridColumns() {
-  const maxColumns = window.innerWidth <= 500 ? 3 : window.innerWidth <= 760 ? 4 : 6;
-  const zoom = Number(slider.value) / 100;
-  const minColumns = Math.min(3, maxColumns);
-  grid.style.setProperty("--columns", Math.round(maxColumns - (maxColumns - minColumns) * zoom));
-}
-
-slider.addEventListener("input", updateGridColumns);
-window.addEventListener("resize", updateGridColumns);
-updateGridColumns();
-updateDayView();
+window.addEventListener("beforeunload", () => {
+  saveOpenedWindows();
+});
