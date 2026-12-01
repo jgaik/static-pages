@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#183d32" />
+    <meta
+      name="description"
+      content="A little Christmas surprise for every day of December."
+    />
+    <title>A Little Christmas Calendar</title>
+    <link rel="stylesheet" href="index.css" />
+    <script src="calendar.js" defer></script>
+  </head>
+  <body>
+    <main class="calendar">
+      <header class="intro">
+        <h1>Christmas <span id="calendar-year"></span></h1>
+      </header>
+
+      <section
+        class="calendar-grid"
+        id="calendar-grid"
+        aria-label="Christmas calendar"
+      ></section>
+      <p class="sr-only" id="calendar-status" aria-live="polite"></p>
+    </main>
+
+    <div class="window-modal" id="window-modal" hidden>
+      <div class="modal-backdrop" data-close-modal></div>
+      <article
+        class="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+      >
+        <button
+          class="modal-close"
+          type="button"
+          aria-label="Close window"
+          data-close-modal
+        >
+          ×
+        </button>
+        <div class="modal-window-frame">
+          <span class="modal-sparkle sparkle-one" aria-hidden="true">✦</span>
+          <span class="modal-sparkle sparkle-two" aria-hidden="true">✦</span>
+          <p class="modal-kicker" id="modal-kicker"></p>
+          <h2 id="modal-title"></h2>
+          <p class="modal-message" id="modal-message"></p>
+          <iframe
+            class="bookoff-map"
+            title="BookOff locations in Tokyo and Kanagawa"
+            src="https://www.google.com/maps?q=BookOff+in+Tokyo+and+Kanagawa,+Japan&amp;output=embed"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+            allowfullscreen
+          ></iframe>
+        </div>
+      </article>
+    </div>
+  </body>
+</html>
