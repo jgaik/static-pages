@@ -141,7 +141,7 @@ async function openModal(day) {
     modalMessage.textContent =
       "Make December about you, too. The season can include time for your own curiosity, pleasure, and wellbeing—not only family and friends.";
     modalLink.href = "https://omgyes.com/";
-    modalLink.textContent = "Explore OMGYES";
+    modalLink.textContent = "Explore Self";
     modalLink.hidden = false;
     bookoffMap.title = "Google Maps location for December 6";
     bookoffMap.src = decemberSixMapsUrl;
