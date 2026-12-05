@@ -8,11 +8,20 @@ const modalMessage = document.querySelector("#modal-message");
 const modalClose = modal.querySelector(".modal-close");
 const bookoffMap = modal.querySelector(".bookoff-map");
 
+const modalLink = document.createElement("a");
+modalLink.className = "modal-link";
+modalLink.target = "_blank";
+modalLink.rel = "noopener noreferrer";
+modalLink.hidden = true;
+modalLink.style.cssText = "display:inline-block;margin-top:14px;padding:10px 18px;border:1px solid #f5d58f;border-radius:999px;background:#183d32;color:#fffaf0;font:700 0.88rem Arial,sans-serif;letter-spacing:.04em;text-decoration:none";
+modalMessage.insertAdjacentElement("afterend", modalLink);
+
 const today = new Date();
 const currentYear = today.getFullYear();
 const storageKey = `christmas-calendar-opened-${currentYear}`;
 const layoutKey = `christmas-calendar-layout-${currentYear}`;
 const locationKey = `christmas-calendar-locations-${currentYear}`;
+const decemberSixMapsUrl = "https://www.google.com/maps?q=%E7%94%B0%E5%A5%88%E7%94%BA%2C+%E9%9D%92%E8%91%89%E5%8C%BA%2C+%E6%A8%AA%E6%B5%9C%E5%B8%82%2C+%E7%A5%9E%E5%A5%88%E5%B7%9D%E7%9C%8C%2C+Japan&z=17&output=embed";
 let openedWindows = new Set();
 let lastFocusedDoor = null;
 
@@ -127,17 +136,35 @@ const locationAssignmentsPromise = getOfficialLocations();
 
 async function openModal(day) {
   lastFocusedDoor = grid.querySelector(`[data-day="${day}"]`);
-  const locationAssignments = await locationAssignmentsPromise;
-  const location = locationAssignments[(day - 1) % locationAssignments.length];
-  if (!location) return;
   modalKicker.textContent = `December ${day} · ${currentYear}`;
   modalTitle.textContent = String(day).padStart(2, "0");
-  modalMessage.textContent = `${location.name} — ${location.area}`;
-  bookoffMap.src = `https://www.google.com/maps?q=${location.lat},${location.lng}&z=17&output=embed`;
+
+  if (day === 6) {
+    modalMessage.textContent =
+      "Make room for yourself this December. Your curiosity and wellbeing matter, too.";
+    modalLink.href = "https://omgyes.com/";
+    modalLink.textContent = "Explore OMGYES";
+    modalLink.hidden = false;
+    modalLink.style.display = "inline-block";
+    bookoffMap.title = "Google Maps location: Tanacho, Aoba Ward, Yokohama";
+    bookoffMap.src = decemberSixMapsUrl;
+    status.textContent = "Day 6: a moment for yourself, with a Google Maps location.";
+  } else {
+    const locationAssignments = await locationAssignmentsPromise;
+    const location = locationAssignments[(day - 1) % locationAssignments.length];
+    if (!location) return;
+
+    modalMessage.textContent = `${location.name} — ${location.area}`;
+    modalLink.hidden = true;
+    modalLink.style.display = "none";
+    bookoffMap.title = "BookOff locations in Tokyo and Kanagawa";
+    bookoffMap.src = `https://www.google.com/maps?q=${location.lat},${location.lng}&z=17&output=embed`;
+    status.textContent = `Day ${day}: ${location.name}.`;
+  }
+
   modal.hidden = false;
   document.body.classList.add("modal-open");
   modalClose.focus();
-  status.textContent = `Day ${day}: ${location.name}.`;
 }
 
 function closeModal() {
