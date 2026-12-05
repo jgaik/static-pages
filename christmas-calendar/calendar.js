@@ -7,12 +7,19 @@ const modalTitle = document.querySelector("#modal-title");
 const modalMessage = document.querySelector("#modal-message");
 const modalClose = modal.querySelector(".modal-close");
 const bookoffMap = modal.querySelector(".bookoff-map");
+const modalLink = document.createElement("a");
+modalLink.className = "modal-link";
+modalLink.target = "_blank";
+modalLink.rel = "noopener noreferrer";
+modalLink.style.cssText = "display:inline-block;margin-top:18px;padding:12px 20px;border:1px solid #f5d58f;border-radius:999px;background:#183d32;color:#fffaf0;font:700 0.9rem Arial,sans-serif;letter-spacing:.04em;text-decoration:none";
+modalMessage.insertAdjacentElement("afterend", modalLink);
 
 const today = new Date();
 const currentYear = today.getFullYear();
 const storageKey = `christmas-calendar-opened-${currentYear}`;
 const layoutKey = `christmas-calendar-layout-${currentYear}`;
 const locationKey = `christmas-calendar-locations-${currentYear}`;
+const decemberSixMapsUrl = "https://maps.app.goo.gl/2o4Q8LDgWoqe6MpYA?g_st=ic";
 let openedWindows = new Set();
 let lastFocusedDoor = null;
 
@@ -127,17 +134,33 @@ const locationAssignmentsPromise = getOfficialLocations();
 
 async function openModal(day) {
   lastFocusedDoor = grid.querySelector(`[data-day="${day}"]`);
-  const locationAssignments = await locationAssignmentsPromise;
-  const location = locationAssignments[(day - 1) % locationAssignments.length];
-  if (!location) return;
   modalKicker.textContent = `December ${day} · ${currentYear}`;
   modalTitle.textContent = String(day).padStart(2, "0");
-  modalMessage.textContent = `${location.name} — ${location.area}`;
-  bookoffMap.src = `https://www.google.com/maps?q=${location.lat},${location.lng}&z=17&output=embed`;
+
+  if (day === 6) {
+    modalMessage.textContent =
+      "Make December about you, too. The season can include time for your own curiosity, pleasure, and wellbeing—not only family and friends.";
+    modalLink.href = "https://omgyes.com/";
+    modalLink.textContent = "Explore OMGYES";
+    modalLink.hidden = false;
+    bookoffMap.title = "Google Maps location for December 6";
+    bookoffMap.src = decemberSixMapsUrl;
+    status.textContent = "Day 6: a moment for yourself, with a Google Maps location.";
+  } else {
+    const locationAssignments = await locationAssignmentsPromise;
+    const location = locationAssignments[(day - 1) % locationAssignments.length];
+    if (!location) return;
+
+    modalMessage.textContent = `${location.name} — ${location.area}`;
+    modalLink.hidden = true;
+    bookoffMap.title = "BookOff locations in Tokyo and Kanagawa";
+    bookoffMap.src = `https://www.google.com/maps?q=${location.lat},${location.lng}&z=17&output=embed`;
+    status.textContent = `Day ${day}: ${location.name}.`;
+  }
+
   modal.hidden = false;
   document.body.classList.add("modal-open");
   modalClose.focus();
-  status.textContent = `Day ${day}: ${location.name}.`;
 }
 
 function closeModal() {
